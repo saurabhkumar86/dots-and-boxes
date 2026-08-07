@@ -1,0 +1,1205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dots & Boxes — 2 Player Game</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;700;900&family=Rajdhani:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg: #080c14;
+  --bg2: #0d1321;
+  --bg3: #111927;
+  --card: #0f1826;
+  --border: rgba(0,200,255,0.1);
+  --border2: rgba(0,200,255,0.22);
+  --text: #e8f4ff;
+  --muted: #5a7a99;
+  --p1: #00e5ff;
+  --p1dark: #0099bb;
+  --p1bg: rgba(0,229,255,0.08);
+  --p2: #ff4d8d;
+  --p2dark: #bb1155;
+  --p2bg: rgba(255,77,141,0.08);
+  --gold: #ffd700;
+  --font-h: 'Orbitron', monospace;
+  --font-b: 'Rajdhani', sans-serif;
+  --r: 12px;
+  --r2: 18px;
+  --r3: 24px;
+  --cell: 70px;
+  --dot: 10px;
+  --line-w: 8px;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-b);
+  font-size: 16px;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* SCANLINE OVERLAY */
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.03) 2px, rgba(0,0,0,0.03) 4px);
+  pointer-events: none;
+  z-index: 9999;
+}
+
+/* GRID BG */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image: 
+    linear-gradient(rgba(0,200,255,0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,200,255,0.03) 1px, transparent 1px);
+  background-size: 40px 40px;
+  pointer-events: none;
+}
+
+/* ===== NAV ===== */
+nav {
+  position: sticky; top: 0; z-index: 100;
+  background: rgba(8,12,20,0.95);
+  backdrop-filter: blur(20px);
+  border-bottom: 1px solid var(--border2);
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 2rem; height: 60px;
+}
+.logo {
+  font-family: var(--font-h);
+  font-size: 1.1rem; font-weight: 900;
+  letter-spacing: 2px;
+  color: var(--p1);
+  text-shadow: 0 0 20px rgba(0,229,255,0.5);
+}
+.logo span { color: var(--p2); text-shadow: 0 0 20px rgba(255,77,141,0.5); }
+.nav-links { display: flex; gap: 4px; }
+.nav-btn {
+  background: none; border: none;
+  color: var(--muted);
+  font-family: var(--font-b);
+  font-size: 15px; font-weight: 600;
+  padding: 8px 16px; border-radius: 8px;
+  cursor: pointer; transition: all 0.2s;
+  letter-spacing: 0.5px;
+}
+.nav-btn:hover { color: var(--text); background: var(--border); }
+.nav-btn.active { color: var(--p1); background: var(--p1bg); }
+
+/* ===== PAGES ===== */
+.page { display: none; }
+.page.active { display: block; animation: fadeIn 0.35s ease; }
+@keyframes fadeIn { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:translateY(0); } }
+
+/* ===== HOME PAGE ===== */
+.home-hero {
+  text-align: center;
+  padding: 5rem 2rem 2rem;
+  position: relative;
+}
+.home-hero::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 50%; transform: translateX(-50%);
+  width: 600px; height: 400px;
+  background: radial-gradient(ellipse, rgba(0,229,255,0.07) 0%, transparent 70%);
+  pointer-events: none;
+}
+.hero-badge {
+  display: inline-block;
+  border: 1px solid var(--border2);
+  background: var(--p1bg);
+  color: var(--p1);
+  font-family: var(--font-h);
+  font-size: 11px; font-weight: 700;
+  padding: 5px 16px; border-radius: 100px;
+  letter-spacing: 2px; margin-bottom: 1.5rem;
+}
+.home-hero h1 {
+  font-family: var(--font-h);
+  font-size: clamp(2.5rem, 6vw, 5rem);
+  font-weight: 900; letter-spacing: -1px;
+  line-height: 1.05; margin-bottom: 1rem;
+}
+.home-hero h1 .c1 { color: var(--p1); text-shadow: 0 0 30px rgba(0,229,255,0.4); }
+.home-hero h1 .c2 { color: var(--p2); text-shadow: 0 0 30px rgba(255,77,141,0.4); }
+.home-hero p { color: var(--muted); font-size: 1.1rem; max-width: 480px; margin: 0 auto 2.5rem; font-weight: 400; }
+
+.home-actions { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-bottom: 4rem; }
+.btn-main {
+  background: linear-gradient(135deg, var(--p1), #0099cc);
+  color: #000;
+  border: none; padding: 14px 32px;
+  border-radius: 12px; font-family: var(--font-h);
+  font-size: 13px; font-weight: 700;
+  cursor: pointer; transition: 0.2s;
+  letter-spacing: 1px;
+  box-shadow: 0 0 24px rgba(0,229,255,0.3);
+}
+.btn-main:hover { transform: translateY(-2px); box-shadow: 0 0 40px rgba(0,229,255,0.5); }
+.btn-outline {
+  background: transparent;
+  color: var(--text); border: 1px solid var(--border2);
+  padding: 14px 32px; border-radius: 12px;
+  font-family: var(--font-h); font-size: 13px; font-weight: 700;
+  cursor: pointer; transition: 0.2s; letter-spacing: 1px;
+}
+.btn-outline:hover { border-color: var(--p2); color: var(--p2); background: var(--p2bg); }
+
+/* HOME PREVIEW BOARD */
+.preview-board {
+  display: inline-block;
+  padding: 2rem;
+  background: var(--card);
+  border: 1px solid var(--border2);
+  border-radius: var(--r3);
+  margin: 0 auto 3rem;
+  box-shadow: 0 0 60px rgba(0,229,255,0.08);
+}
+.preview-dots {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 40px;
+  position: relative;
+}
+.pdot {
+  width: 12px; height: 12px;
+  background: var(--p1);
+  border-radius: 50%;
+  box-shadow: 0 0 8px rgba(0,229,255,0.8);
+}
+.preview-board svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+
+/* HOW TO PLAY */
+.how-section { padding: 0 2rem 4rem; max-width: 900px; margin: 0 auto; }
+.section-title {
+  font-family: var(--font-h);
+  font-size: 1.1rem; letter-spacing: 2px;
+  color: var(--muted); text-align: center;
+  margin-bottom: 1.5rem; text-transform: uppercase;
+}
+.steps-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; }
+.step-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--r2); padding: 1.5rem;
+  transition: 0.25s;
+}
+.step-card:hover { border-color: var(--border2); transform: translateY(-3px); }
+.step-num {
+  font-family: var(--font-h);
+  font-size: 2rem; font-weight: 900;
+  color: var(--p1); opacity: 0.3;
+  margin-bottom: 0.5rem;
+}
+.step-card h3 { font-size: 1rem; font-weight: 700; margin-bottom: 0.3rem; letter-spacing: 0.5px; }
+.step-card p { font-size: 14px; color: var(--muted); font-weight: 400; }
+
+/* ===== SETUP PAGE ===== */
+.setup-page { padding: 3rem 2rem; max-width: 600px; margin: 0 auto; }
+.setup-card {
+  background: var(--card);
+  border: 1px solid var(--border2);
+  border-radius: var(--r3); padding: 2.5rem;
+  box-shadow: 0 0 40px rgba(0,229,255,0.05);
+}
+.setup-card h2 {
+  font-family: var(--font-h);
+  font-size: 1.3rem; font-weight: 700;
+  letter-spacing: 2px; margin-bottom: 0.4rem;
+}
+.setup-card > p { color: var(--muted); font-size: 14px; margin-bottom: 2rem; }
+
+.player-setup { display: flex; flex-direction: column; gap: 1rem; margin-bottom: 1.5rem; }
+.player-row {
+  display: flex; align-items: center; gap: 12px;
+  background: var(--bg3); border: 1px solid var(--border);
+  border-radius: var(--r2); padding: 1rem 1.2rem;
+  transition: 0.2s;
+}
+.player-row.p1r { border-color: rgba(0,229,255,0.2); }
+.player-row.p2r { border-color: rgba(255,77,141,0.2); }
+.player-color-dot {
+  width: 18px; height: 18px; border-radius: 50%; flex-shrink: 0;
+}
+.p1-dot { background: var(--p1); box-shadow: 0 0 10px rgba(0,229,255,0.6); }
+.p2-dot { background: var(--p2); box-shadow: 0 0 10px rgba(255,77,141,0.6); }
+.player-label { font-family: var(--font-h); font-size: 12px; font-weight: 700; letter-spacing: 1px; min-width: 60px; }
+.p1-label { color: var(--p1); }
+.p2-label { color: var(--p2); }
+.setup-input {
+  flex: 1; background: var(--bg2);
+  border: 1px solid var(--border2);
+  border-radius: 8px; color: var(--text);
+  font-family: var(--font-b); font-size: 15px; font-weight: 600;
+  padding: 8px 14px; outline: none; transition: 0.2s;
+}
+.setup-input:focus { border-color: var(--p1); box-shadow: 0 0 0 3px rgba(0,229,255,0.12); }
+.color-picker-wrap { display: flex; align-items: center; gap: 6px; }
+.color-picker-wrap label { font-size: 12px; color: var(--muted); }
+.color-inp {
+  width: 36px; height: 28px; border: 1px solid var(--border2);
+  border-radius: 6px; cursor: pointer; background: none;
+  padding: 2px;
+}
+
+.grid-section { margin-bottom: 1.5rem; }
+.grid-section label { display: block; font-family: var(--font-h); font-size: 11px; letter-spacing: 1.5px; color: var(--muted); margin-bottom: 0.8rem; }
+.grid-options { display: flex; gap: 10px; flex-wrap: wrap; }
+.grid-opt {
+  background: var(--bg3); border: 2px solid var(--border);
+  border-radius: 10px; padding: 10px 20px;
+  cursor: pointer; transition: 0.2s; text-align: center;
+  font-family: var(--font-h); font-size: 12px; color: var(--muted);
+  font-weight: 700; letter-spacing: 1px;
+}
+.grid-opt:hover { border-color: var(--border2); color: var(--text); }
+.grid-opt.selected { border-color: var(--p1); color: var(--p1); background: var(--p1bg); }
+.grid-opt span { display: block; font-size: 10px; font-family: var(--font-b); color: var(--muted); margin-top: 2px; letter-spacing: 0; font-weight: 400; }
+
+.btn-start {
+  width: 100%; background: linear-gradient(135deg, var(--p1), #0099cc);
+  color: #000; border: none; padding: 16px;
+  border-radius: 14px; font-family: var(--font-h);
+  font-size: 14px; font-weight: 700; cursor: pointer;
+  transition: 0.2s; letter-spacing: 2px;
+  box-shadow: 0 0 24px rgba(0,229,255,0.25);
+}
+.btn-start:hover { transform: translateY(-2px); box-shadow: 0 0 40px rgba(0,229,255,0.45); }
+
+/* ===== GAME PAGE ===== */
+.game-page { padding: 1.5rem 1rem; }
+.game-header {
+  display: flex; align-items: center;
+  justify-content: space-between;
+  max-width: 900px; margin: 0 auto 1.5rem;
+  flex-wrap: wrap; gap: 12px;
+}
+.score-board { display: flex; gap: 12px; }
+.score-card {
+  background: var(--card); border: 2px solid var(--border);
+  border-radius: var(--r2); padding: 12px 20px;
+  text-align: center; transition: all 0.3s; min-width: 110px;
+}
+.score-card.active-turn {
+  transform: scale(1.05);
+}
+.sc-p1.active-turn { border-color: var(--p1); box-shadow: 0 0 20px rgba(0,229,255,0.25); }
+.sc-p2.active-turn { border-color: var(--p2); box-shadow: 0 0 20px rgba(255,77,141,0.25); }
+.score-name { font-family: var(--font-h); font-size: 12px; letter-spacing: 1px; margin-bottom: 4px; }
+.score-num {
+  font-family: var(--font-h); font-size: 2rem; font-weight: 900;
+  line-height: 1;
+}
+.turn-indicator {
+  background: var(--card); border: 1px solid var(--border2);
+  border-radius: var(--r2); padding: 10px 20px;
+  font-family: var(--font-h); font-size: 12px; letter-spacing: 1px;
+  text-align: center;
+}
+.turn-dot {
+  display: inline-block; width: 10px; height: 10px;
+  border-radius: 50%; margin-right: 8px;
+  animation: pulse 1.2s infinite;
+}
+@keyframes pulse { 0%,100%{transform:scale(1);opacity:1} 50%{transform:scale(1.3);opacity:0.7} }
+.game-controls { display: flex; gap: 8px; }
+.btn-ctrl {
+  background: var(--bg3); border: 1px solid var(--border2);
+  color: var(--muted); font-family: var(--font-h);
+  font-size: 11px; font-weight: 700; letter-spacing: 1px;
+  padding: 8px 14px; border-radius: 8px; cursor: pointer;
+  transition: 0.2s;
+}
+.btn-ctrl:hover { color: var(--text); border-color: var(--p1); }
+
+/* GAME BOARD */
+.board-wrap {
+  display: flex; justify-content: center;
+  padding: 1rem;
+  overflow-x: auto;
+}
+#gameCanvas {
+  cursor: pointer;
+  border-radius: var(--r2);
+  display: block;
+}
+
+/* LAST MOVE LOG */
+.move-log {
+  max-width: 900px; margin: 1rem auto 0;
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: var(--r2); padding: 1rem 1.5rem;
+  max-height: 140px; overflow-y: auto;
+}
+.move-log h4 {
+  font-family: var(--font-h); font-size: 11px; letter-spacing: 1.5px;
+  color: var(--muted); margin-bottom: 0.6rem; text-transform: uppercase;
+}
+.move-entry {
+  font-size: 13px; color: var(--muted); padding: 2px 0;
+  border-bottom: 1px solid var(--border); font-weight: 400;
+}
+.move-entry:last-child { border: none; }
+.move-entry span { font-weight: 700; }
+
+/* ===== HISTORY PAGE ===== */
+.history-page { padding: 2rem; max-width: 900px; margin: 0 auto; }
+.page-head {
+  display: flex; align-items: center;
+  justify-content: space-between; margin-bottom: 2rem;
+}
+.page-head h2 { font-family: var(--font-h); font-size: 1.5rem; font-weight: 900; letter-spacing: 2px; }
+.btn-clear {
+  background: rgba(255,77,141,0.1); border: 1px solid rgba(255,77,141,0.25);
+  color: var(--p2); font-family: var(--font-h); font-size: 11px;
+  letter-spacing: 1px; padding: 8px 16px; border-radius: 8px;
+  cursor: pointer; transition: 0.2s; font-weight: 700;
+}
+.btn-clear:hover { background: rgba(255,77,141,0.2); }
+
+.history-grid { display: grid; gap: 12px; }
+.history-card {
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: var(--r2); padding: 1.2rem 1.5rem;
+  display: flex; align-items: center; gap: 1.5rem;
+  transition: 0.2s; flex-wrap: wrap;
+}
+.history-card:hover { border-color: var(--border2); }
+.hc-num {
+  font-family: var(--font-h); font-size: 1.5rem;
+  font-weight: 900; color: var(--border2); min-width: 36px;
+}
+.hc-players { flex: 1; min-width: 160px; }
+.hc-players .hc-winner {
+  font-family: var(--font-h); font-size: 13px; font-weight: 700;
+  letter-spacing: 1px; margin-bottom: 4px;
+}
+.hc-players .hc-score { font-size: 13px; color: var(--muted); }
+.hc-meta { text-align: right; min-width: 120px; }
+.hc-meta .hc-grid { font-family: var(--font-h); font-size: 11px; letter-spacing: 1px; color: var(--muted); }
+.hc-meta .hc-date { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.hc-trophy { font-size: 1.8rem; }
+.btn-del-hist {
+  background: none; border: 1px solid var(--border);
+  color: var(--muted); width: 30px; height: 30px;
+  border-radius: 8px; cursor: pointer; transition: 0.2s;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 14px;
+}
+.btn-del-hist:hover { border-color: rgba(255,77,141,0.4); color: var(--p2); background: var(--p2bg); }
+
+.empty-hist {
+  text-align: center; padding: 5rem 2rem;
+  color: var(--muted);
+}
+.empty-hist .empty-icon { font-size: 3rem; margin-bottom: 1rem; }
+.empty-hist h3 { font-family: var(--font-h); font-size: 1.1rem; color: var(--text); margin-bottom: 0.5rem; letter-spacing: 1px; }
+
+/* STATS */
+.stats-row { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 2rem; }
+.stat-box {
+  flex: 1; min-width: 120px;
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: var(--r2); padding: 1rem 1.2rem; text-align: center;
+}
+.stat-n { font-family: var(--font-h); font-size: 1.8rem; font-weight: 900; color: var(--p1); }
+.stat-l { font-size: 12px; color: var(--muted); letter-spacing: 0.5px; font-weight: 500; margin-top: 2px; }
+
+/* WIN OVERLAY */
+.win-overlay {
+  display: none; position: fixed; inset: 0;
+  background: rgba(0,0,0,0.85); backdrop-filter: blur(10px);
+  z-index: 200; align-items: center; justify-content: center;
+}
+.win-overlay.show { display: flex; }
+.win-modal {
+  background: var(--bg2); border: 1px solid var(--border2);
+  border-radius: var(--r3); padding: 3rem;
+  text-align: center; max-width: 420px; width: 90%;
+  animation: winIn 0.4s cubic-bezier(0.34,1.56,0.64,1);
+  position: relative; overflow: hidden;
+}
+@keyframes winIn { from{opacity:0;transform:scale(0.7)} to{opacity:1;transform:scale(1)} }
+.win-modal::before {
+  content: '';
+  position: absolute; inset: 0;
+  background: radial-gradient(ellipse at top, rgba(0,229,255,0.07), transparent 60%);
+}
+.win-trophy { font-size: 4rem; margin-bottom: 1rem; animation: trophyBounce 0.6s 0.3s ease both; }
+@keyframes trophyBounce { from{transform:scale(0) rotate(-20deg)} to{transform:scale(1) rotate(0)} }
+.win-title {
+  font-family: var(--font-h); font-size: 1rem;
+  letter-spacing: 3px; color: var(--muted); margin-bottom: 0.5rem;
+}
+.win-name {
+  font-family: var(--font-h); font-size: 2rem;
+  font-weight: 900; letter-spacing: 2px; margin-bottom: 0.5rem;
+}
+.win-score { font-size: 1.1rem; color: var(--muted); margin-bottom: 2rem; font-weight: 500; }
+.win-score strong { color: var(--text); }
+.win-buttons { display: flex; gap: 10px; justify-content: center; }
+.btn-wplay {
+  background: linear-gradient(135deg, var(--p1), #0099cc);
+  color: #000; border: none; padding: 12px 26px;
+  border-radius: 12px; font-family: var(--font-h);
+  font-size: 12px; font-weight: 700; cursor: pointer;
+  transition: 0.2s; letter-spacing: 1px;
+}
+.btn-wplay:hover { transform: scale(1.04); }
+.btn-whome {
+  background: var(--bg3); border: 1px solid var(--border2);
+  color: var(--text); padding: 12px 26px; border-radius: 12px;
+  font-family: var(--font-h); font-size: 12px; font-weight: 700;
+  cursor: pointer; transition: 0.2s; letter-spacing: 1px;
+}
+.btn-whome:hover { border-color: var(--p2); color: var(--p2); }
+
+/* TOAST */
+.toasts { position: fixed; top: 70px; right: 1.5rem; z-index: 300; display: flex; flex-direction: column; gap: 8px; }
+.toast {
+  background: var(--card); border: 1px solid var(--border2);
+  border-radius: 10px; padding: 10px 16px;
+  font-size: 14px; font-weight: 600; letter-spacing: 0.3px;
+  animation: tIn 0.3s ease;
+  display: flex; align-items: center; gap: 8px;
+}
+@keyframes tIn { from{opacity:0;transform:translateX(20px)} to{opacity:1;transform:translateX(0)} }
+.toast.p1t { border-color: rgba(0,229,255,0.35); }
+.toast.p2t { border-color: rgba(255,77,141,0.35); }
+
+/* SCROLLBAR */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: var(--bg); }
+::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
+
+@media (max-width: 600px) {
+  nav { padding: 0 1rem; }
+  .nav-btn { padding: 6px 10px; font-size: 13px; }
+  .game-header { gap: 8px; }
+  .score-card { min-width: 90px; padding: 10px 14px; }
+  .score-num { font-size: 1.5rem; }
+  :root { --cell: 52px; --dot: 8px; --line-w: 6px; }
+}
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <div class="logo">DOTS<span>&</span>BOXES</div>
+  <div class="nav-links">
+    <button class="nav-btn active" onclick="goPage('home',this)">🏠 Home</button>
+    <button class="nav-btn" onclick="goPage('setup',this)">⚙️ New Game</button>
+    <button class="nav-btn" onclick="goPage('game',this)" id="navGame" style="display:none">🎮 Play</button>
+    <button class="nav-btn" onclick="goPage('history',this)">📊 History</button>
+  </div>
+</nav>
+
+<!-- ===== HOME PAGE ===== -->
+<div class="page active" id="page-home">
+  <div class="home-hero">
+    <div class="hero-badge">⚡ CLASSIC 2-PLAYER STRATEGY GAME</div>
+    <h1><span class="c1">DOTS</span> &amp;<br><span class="c2">BOXES</span></h1>
+    <p>Connect the dots, claim the boxes, outsmart your opponent. The player with the most boxes wins!</p>
+    <div class="home-actions">
+      <button class="btn-main" onclick="goPage('setup',document.querySelectorAll('.nav-btn')[1])">▶ PLAY NOW</button>
+      <button class="btn-outline" onclick="goPage('history',document.querySelectorAll('.nav-btn')[3])">📊 LEADERBOARD</button>
+    </div>
+
+    <!-- ANIMATED PREVIEW BOARD -->
+    <div class="preview-board">
+      <div style="position:relative;display:inline-block">
+        <canvas id="previewCanvas" width="180" height="180"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="how-section">
+    <div class="section-title">— HOW TO PLAY —</div>
+    <div class="steps-grid">
+      <div class="step-card">
+        <div class="step-num">01</div>
+        <h3>DRAW A LINE</h3>
+        <p>Click between two dots to draw a horizontal or vertical line.</p>
+      </div>
+      <div class="step-card">
+        <div class="step-num">02</div>
+        <h3>CLAIM A BOX</h3>
+        <p>Complete all 4 sides of a box to claim it in your color!</p>
+      </div>
+      <div class="step-card">
+        <div class="step-num">03</div>
+        <h3>CHAIN MOVES</h3>
+        <p>Completing a box gives you an extra turn — chain them for big scores!</p>
+      </div>
+      <div class="step-card">
+        <div class="step-num">04</div>
+        <h3>WIN THE GAME</h3>
+        <p>All boxes claimed? Most boxes wins! It's that simple — but not easy.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== SETUP PAGE ===== -->
+<div class="page" id="page-setup">
+  <div class="setup-page">
+    <div class="setup-card">
+      <h2>GAME SETUP</h2>
+      <p>Customize your game before battle begins</p>
+
+      <div class="player-setup">
+        <div class="player-row p1r">
+          <div class="player-color-dot p1-dot" id="p1dotPreview"></div>
+          <span class="player-label p1-label">PLAYER 1</span>
+          <input class="setup-input" type="text" id="p1name" value="Player 1" placeholder="Enter name">
+          <div class="color-picker-wrap">
+            <label>Color</label>
+            <input class="color-inp" type="color" id="p1color" value="#00e5ff" oninput="updatePlayerColor(1,this.value)">
+          </div>
+        </div>
+        <div class="player-row p2r">
+          <div class="player-color-dot p2-dot" id="p2dotPreview"></div>
+          <span class="player-label p2-label">PLAYER 2</span>
+          <input class="setup-input" type="text" id="p2name" value="Player 2" placeholder="Enter name">
+          <div class="color-picker-wrap">
+            <label>Color</label>
+            <input class="color-inp" type="color" id="p2color" value="#ff4d8d" oninput="updatePlayerColor(2,this.value)">
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-section">
+        <label>GRID SIZE</label>
+        <div class="grid-options">
+          <div class="grid-opt selected" onclick="selectGrid(3,this)">3×3<span>9 Boxes</span></div>
+          <div class="grid-opt" onclick="selectGrid(4,this)">4×4<span>16 Boxes</span></div>
+          <div class="grid-opt" onclick="selectGrid(5,this)">5×5<span>25 Boxes</span></div>
+          <div class="grid-opt" onclick="selectGrid(6,this)">6×6<span>36 Boxes</span></div>
+        </div>
+      </div>
+
+      <button class="btn-start" onclick="startGame()">⚡ START GAME</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== GAME PAGE ===== -->
+<div class="page" id="page-game">
+  <div class="game-page">
+    <div class="game-header">
+      <div class="score-board">
+        <div class="score-card sc-p1 active-turn" id="sc1">
+          <div class="score-name" id="sc1name" style="color:var(--p1)">P1</div>
+          <div class="score-num" id="sc1score" style="color:var(--p1)">0</div>
+        </div>
+        <div class="score-card sc-p2" id="sc2">
+          <div class="score-name" id="sc2name" style="color:var(--p2)">P2</div>
+          <div class="score-num" id="sc2score" style="color:var(--p2)">0</div>
+        </div>
+      </div>
+
+      <div class="turn-indicator" id="turnInd">
+        <span class="turn-dot" id="turnDot" style="background:var(--p1)"></span>
+        <span id="turnText">Player 1's Turn</span>
+      </div>
+
+      <div class="game-controls">
+        <button class="btn-ctrl" onclick="undoMove()">↩ UNDO</button>
+        <button class="btn-ctrl" onclick="confirmRestart()">↺ RESTART</button>
+        <button class="btn-ctrl" onclick="goPage('setup',document.querySelectorAll('.nav-btn')[1])">◀ SETUP</button>
+      </div>
+    </div>
+
+    <div class="board-wrap">
+      <canvas id="gameCanvas"></canvas>
+    </div>
+
+    <div class="move-log" id="moveLog">
+      <h4>⚡ MOVE LOG</h4>
+      <div id="moveEntries"><div class="move-entry" style="color:var(--muted)">Game started! Player 1 goes first.</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== HISTORY PAGE ===== -->
+<div class="page" id="page-history">
+  <div class="history-page">
+    <div class="page-head">
+      <h2>📊 GAME HISTORY</h2>
+      <button class="btn-clear" onclick="clearHistory()">🗑 CLEAR ALL</button>
+    </div>
+    <div class="stats-row" id="statsRow"></div>
+    <div class="history-grid" id="historyGrid"></div>
+  </div>
+</div>
+
+<!-- WIN OVERLAY -->
+<div class="win-overlay" id="winOverlay">
+  <div class="win-modal">
+    <div class="win-trophy" id="winTrophy">🏆</div>
+    <div class="win-title">WINNER!</div>
+    <div class="win-name" id="winName">Player 1</div>
+    <div class="win-score" id="winScore"></div>
+    <div class="win-buttons">
+      <button class="btn-wplay" onclick="restartGame()">▶ PLAY AGAIN</button>
+      <button class="btn-whome" onclick="closeWin();goPage('home',document.querySelectorAll('.nav-btn')[0])">🏠 HOME</button>
+    </div>
+  </div>
+</div>
+
+<!-- TOASTS -->
+<div class="toasts" id="toasts"></div>
+
+<script>
+// ======== STATE ========
+let G = {
+  rows: 3, cols: 3,
+  p1: { name: 'Player 1', color: '#00e5ff', score: 0 },
+  p2: { name: 'Player 2', color: '#ff4d8d', score: 0 },
+  turn: 1,
+  hLines: [], vLines: [],
+  boxes: [],
+  moves: [],
+  gameOver: false,
+  started: false
+};
+let selectedGrid = 3;
+let history = JSON.parse(localStorage.getItem('dnb_history') || '[]');
+
+// Canvas refs
+let canvas, ctx;
+const CELL = () => Math.min(Math.floor((Math.min(window.innerWidth - 60, 600)) / (G.cols + 0.5)), 80);
+const DOT = 8;
+const PAD = 30;
+
+// ======== NAVIGATION ========
+function goPage(name, btn) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  if (btn) btn.classList.add('active');
+  if (name === 'history') renderHistory();
+  if (name === 'game') { setTimeout(() => { initCanvas(); drawBoard(); }, 50); }
+}
+
+// ======== SETUP ========
+function selectGrid(n, el) {
+  selectedGrid = n;
+  document.querySelectorAll('.grid-opt').forEach(e => e.classList.remove('selected'));
+  el.classList.add('selected');
+}
+
+function updatePlayerColor(p, val) {
+  if (p === 1) {
+    document.getElementById('p1dotPreview').style.background = val;
+    document.getElementById('p1dotPreview').style.boxShadow = `0 0 10px ${val}99`;
+  } else {
+    document.getElementById('p2dotPreview').style.background = val;
+    document.getElementById('p2dotPreview').style.boxShadow = `0 0 10px ${val}99`;
+  }
+}
+
+function startGame() {
+  G.rows = selectedGrid;
+  G.cols = selectedGrid;
+  G.p1.name = document.getElementById('p1name').value.trim() || 'Player 1';
+  G.p2.name = document.getElementById('p2name').value.trim() || 'Player 2';
+  G.p1.color = document.getElementById('p1color').value;
+  G.p2.color = document.getElementById('p2color').value;
+  G.p1.score = 0;
+  G.p2.score = 0;
+  G.turn = 1;
+  G.moves = [];
+  G.gameOver = false;
+  G.started = true;
+
+  // Init lines
+  G.hLines = Array.from({ length: G.rows + 1 }, () => Array(G.cols).fill(0));
+  G.vLines = Array.from({ length: G.rows }, () => Array(G.cols + 1).fill(0));
+  G.boxes = Array.from({ length: G.rows }, () => Array(G.cols).fill(0));
+
+  document.getElementById('navGame').style.display = '';
+  document.getElementById('moveEntries').innerHTML = `<div class="move-entry">Game started! <span style="color:${G.p1.color}">${G.p1.name}</span> goes first.</div>`;
+  updateHUD();
+  goPage('game', document.getElementById('navGame'));
+}
+
+function restartGame() {
+  closeWin();
+  startGame();
+}
+
+function confirmRestart() {
+  if (confirm('Restart the game? All progress will be lost!')) restartGame();
+}
+
+// ======== CANVAS SETUP ========
+function initCanvas() {
+  canvas = document.getElementById('gameCanvas');
+  ctx = canvas.getContext('2d');
+  const cell = CELL();
+  canvas.width = G.cols * cell + PAD * 2;
+  canvas.height = G.rows * cell + PAD * 2;
+  canvas.onclick = handleClick;
+  canvas.onmousemove = handleHover;
+  canvas.onmouseleave = () => { hoverLine = null; drawBoard(); };
+}
+
+let hoverLine = null;
+
+function getPos(e) {
+  const rect = canvas.getBoundingClientRect();
+  return {
+    x: e.clientX - rect.left,
+    y: e.clientY - rect.top
+  };
+}
+
+function handleHover(e) {
+  if (G.gameOver) return;
+  const { x, y } = getPos(e);
+  const line = getNearestLine(x, y);
+  if (JSON.stringify(line) !== JSON.stringify(hoverLine)) {
+    hoverLine = line;
+    drawBoard();
+  }
+}
+
+function handleClick(e) {
+  if (G.gameOver) return;
+  const { x, y } = getPos(e);
+  const line = getNearestLine(x, y);
+  if (!line) return;
+  if (line.type === 'h') {
+    if (G.hLines[line.r][line.c] !== 0) return;
+    makeMove(line);
+  } else {
+    if (G.vLines[line.r][line.c] !== 0) return;
+    makeMove(line);
+  }
+}
+
+function getNearestLine(x, y) {
+  const cell = CELL();
+  const threshold = cell * 0.35;
+  let best = null, bestDist = Infinity;
+
+  for (let r = 0; r <= G.rows; r++) {
+    for (let c = 0; c < G.cols; c++) {
+      const lx = PAD + c * cell + cell / 2;
+      const ly = PAD + r * cell;
+      const dx = Math.abs(x - lx), dy = Math.abs(y - ly);
+      if (dx < cell / 2 + 5 && dy < threshold) {
+        const d = dy;
+        if (d < bestDist) { bestDist = d; best = { type: 'h', r, c }; }
+      }
+    }
+  }
+  for (let r = 0; r < G.rows; r++) {
+    for (let c = 0; c <= G.cols; c++) {
+      const lx = PAD + c * cell;
+      const ly = PAD + r * cell + cell / 2;
+      const dx = Math.abs(x - lx), dy = Math.abs(y - ly);
+      if (dy < cell / 2 + 5 && dx < threshold) {
+        const d = dx;
+        if (d < bestDist) { bestDist = d; best = { type: 'v', r, c }; }
+      }
+    }
+  }
+  return best;
+}
+
+// ======== GAME LOGIC ========
+function makeMove(line) {
+  const player = G.turn;
+  const pInfo = player === 1 ? G.p1 : G.p2;
+
+  if (line.type === 'h') G.hLines[line.r][line.c] = player;
+  else G.vLines[line.r][line.c] = player;
+
+  G.moves.push({ line, player, p1score: G.p1.score, p2score: G.p2.score });
+
+  const claimed = checkBoxes(player);
+  hoverLine = null;
+  drawBoard();
+
+  if (claimed > 0) {
+    toast(`${pInfo.name} claimed ${claimed} box${claimed > 1 ? 'es' : ''}! Extra turn! 🔥`, player);
+    logMove(pInfo, `claimed ${claimed} box${claimed > 1 ? 'es' : ''} and gets extra turn!`);
+  } else {
+    G.turn = G.turn === 1 ? 2 : 1;
+    logMove(pInfo, 'drew a line');
+  }
+
+  updateHUD();
+  checkGameOver();
+}
+
+function checkBoxes(player) {
+  let claimed = 0;
+  for (let r = 0; r < G.rows; r++) {
+    for (let c = 0; c < G.cols; c++) {
+      if (G.boxes[r][c] === 0) {
+        if (G.hLines[r][c] && G.hLines[r + 1][c] && G.vLines[r][c] && G.vLines[r][c + 1]) {
+          G.boxes[r][c] = player;
+          if (player === 1) G.p1.score++;
+          else G.p2.score++;
+          claimed++;
+        }
+      }
+    }
+  }
+  return claimed;
+}
+
+function undoMove() {
+  if (G.moves.length === 0) { toast('Nothing to undo!', 0); return; }
+  const last = G.moves.pop();
+
+  if (last.line.type === 'h') G.hLines[last.line.r][last.line.c] = 0;
+  else G.vLines[last.line.r][last.line.c] = 0;
+
+  // Recalculate boxes
+  G.boxes = Array.from({ length: G.rows }, () => Array(G.cols).fill(0));
+  G.p1.score = 0; G.p2.score = 0;
+  G.moves.forEach(m => {
+    const wasH = m.line.type === 'h';
+  });
+  // Recompute from scratch
+  G.p1.score = last.p1score;
+  G.p2.score = last.p2score;
+  G.turn = last.player;
+  // Rebuild boxes from hLines/vLines
+  G.boxes = Array.from({ length: G.rows }, () => Array(G.cols).fill(0));
+  G.p1.score = 0; G.p2.score = 0;
+  for (let r = 0; r < G.rows; r++) {
+    for (let c = 0; c < G.cols; c++) {
+      if (G.hLines[r][c] && G.hLines[r+1][c] && G.vLines[r][c] && G.vLines[r][c+1]) {
+        const owner = G.hLines[r][c]; // approximate
+        G.boxes[r][c] = owner;
+        if (owner === 1) G.p1.score++;
+        else G.p2.score++;
+      }
+    }
+  }
+  // Remove last move log entry
+  const entries = document.getElementById('moveEntries');
+  if (entries.lastChild) entries.removeChild(entries.lastChild);
+
+  G.gameOver = false;
+  updateHUD();
+  drawBoard();
+  toast('Move undone!', 0);
+}
+
+function checkGameOver() {
+  const total = G.rows * G.cols;
+  if (G.p1.score + G.p2.score >= total) {
+    G.gameOver = true;
+    const winner = G.p1.score > G.p2.score ? G.p1 : G.p2.score > G.p1.score ? G.p2 : null;
+    saveHistory(winner);
+    showWin(winner);
+  }
+}
+
+// ======== DRAW ========
+function drawBoard() {
+  if (!canvas || !ctx) return;
+  const cell = CELL();
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  // BG
+  ctx.fillStyle = '#0f1826';
+  ctx.roundRect(0, 0, canvas.width, canvas.height, 16);
+  ctx.fill();
+
+  // Boxes
+  for (let r = 0; r < G.rows; r++) {
+    for (let c = 0; c < G.cols; c++) {
+      if (G.boxes[r][c]) {
+        const bx = PAD + c * cell;
+        const by = PAD + r * cell;
+        const pColor = G.boxes[r][c] === 1 ? G.p1.color : G.p2.color;
+        ctx.fillStyle = pColor + '28';
+        ctx.beginPath();
+        ctx.roundRect(bx + 4, by + 4, cell - 8, cell - 8, 6);
+        ctx.fill();
+
+        // Owner initial
+        ctx.fillStyle = pColor + 'cc';
+        ctx.font = `bold ${Math.floor(cell * 0.32)}px Orbitron`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        const name = G.boxes[r][c] === 1 ? G.p1.name : G.p2.name;
+        ctx.fillText(name[0].toUpperCase(), bx + cell / 2, by + cell / 2);
+      }
+    }
+  }
+
+  // Lines
+  const drawLine = (x1, y1, x2, y2, player, isHover) => {
+    ctx.beginPath();
+    ctx.moveTo(x1, y1); ctx.lineTo(x2, y2);
+    if (player) {
+      ctx.strokeStyle = player === 1 ? G.p1.color : G.p2.color;
+      ctx.lineWidth = 5;
+      ctx.lineCap = 'round';
+      ctx.shadowColor = player === 1 ? G.p1.color : G.p2.color;
+      ctx.shadowBlur = 10;
+    } else if (isHover) {
+      const cur = G.turn === 1 ? G.p1.color : G.p2.color;
+      ctx.strokeStyle = cur + '88';
+      ctx.lineWidth = 4;
+      ctx.lineCap = 'round';
+      ctx.shadowBlur = 0;
+    } else {
+      ctx.strokeStyle = 'rgba(255,255,255,0.07)';
+      ctx.lineWidth = 2;
+      ctx.lineCap = 'round';
+      ctx.shadowBlur = 0;
+    }
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+  };
+
+  // H lines
+  for (let r = 0; r <= G.rows; r++) {
+    for (let c = 0; c < G.cols; c++) {
+      const x1 = PAD + c * cell + DOT;
+      const x2 = PAD + (c + 1) * cell - DOT;
+      const y = PAD + r * cell;
+      const isHov = hoverLine && hoverLine.type === 'h' && hoverLine.r === r && hoverLine.c === c && !G.hLines[r][c];
+      drawLine(x1, y, x2, y, G.hLines[r][c], isHov);
+    }
+  }
+  // V lines
+  for (let r = 0; r < G.rows; r++) {
+    for (let c = 0; c <= G.cols; c++) {
+      const x = PAD + c * cell;
+      const y1 = PAD + r * cell + DOT;
+      const y2 = PAD + (r + 1) * cell - DOT;
+      const isHov = hoverLine && hoverLine.type === 'v' && hoverLine.r === r && hoverLine.c === c && !G.vLines[r][c];
+      drawLine(x, y1, x, y2, G.vLines[r][c], isHov);
+    }
+  }
+
+  // Dots
+  for (let r = 0; r <= G.rows; r++) {
+    for (let c = 0; c <= G.cols; c++) {
+      const x = PAD + c * cell;
+      const y = PAD + r * cell;
+      ctx.beginPath();
+      ctx.arc(x, y, DOT / 2 + 1, 0, Math.PI * 2);
+      ctx.fillStyle = '#00e5ff';
+      ctx.shadowColor = '#00e5ff';
+      ctx.shadowBlur = 8;
+      ctx.fill();
+      ctx.shadowBlur = 0;
+    }
+  }
+}
+
+// ======== HUD ========
+function updateHUD() {
+  const p = G.turn === 1 ? G.p1 : G.p2;
+  document.getElementById('sc1name').textContent = G.p1.name;
+  document.getElementById('sc1name').style.color = G.p1.color;
+  document.getElementById('sc1score').textContent = G.p1.score;
+  document.getElementById('sc1score').style.color = G.p1.color;
+  document.getElementById('sc2name').textContent = G.p2.name;
+  document.getElementById('sc2name').style.color = G.p2.color;
+  document.getElementById('sc2score').textContent = G.p2.score;
+  document.getElementById('sc2score').style.color = G.p2.color;
+
+  document.getElementById('sc1').classList.toggle('active-turn', G.turn === 1);
+  document.getElementById('sc2').classList.toggle('active-turn', G.turn === 2);
+
+  document.getElementById('turnDot').style.background = p.color;
+  document.getElementById('turnText').textContent = `${p.name}'s Turn`;
+}
+
+// ======== MOVE LOG ========
+function logMove(pInfo, action) {
+  const el = document.getElementById('moveEntries');
+  const div = document.createElement('div');
+  div.className = 'move-entry';
+  div.innerHTML = `<span style="color:${pInfo.color}">${pInfo.name}</span> ${action}`;
+  el.appendChild(div);
+  el.scrollTop = el.scrollHeight;
+}
+
+// ======== WIN ========
+function showWin(winner) {
+  const overlay = document.getElementById('winOverlay');
+  if (!winner) {
+    document.getElementById('winTrophy').textContent = '🤝';
+    document.getElementById('winName').textContent = "IT'S A TIE!";
+    document.getElementById('winName').style.color = '#ffd700';
+    document.getElementById('winScore').innerHTML = `<strong>${G.p1.name}: ${G.p1.score}</strong> — <strong>${G.p2.name}: ${G.p2.score}</strong>`;
+  } else {
+    document.getElementById('winTrophy').textContent = '🏆';
+    document.getElementById('winName').textContent = winner.name;
+    document.getElementById('winName').style.color = winner.color;
+    const loser = winner === G.p1 ? G.p2 : G.p1;
+    document.getElementById('winScore').innerHTML = `<strong style="color:${winner.color}">${winner.score}</strong> boxes vs <strong>${loser.score}</strong>`;
+  }
+  overlay.classList.add('show');
+}
+function closeWin() { document.getElementById('winOverlay').classList.remove('show'); }
+
+// ======== HISTORY CRUD ========
+function saveHistory(winner) {
+  const entry = {
+    id: Date.now(),
+    p1: { name: G.p1.name, color: G.p1.color, score: G.p1.score },
+    p2: { name: G.p2.name, color: G.p2.color, score: G.p2.score },
+    winner: winner ? winner.name : 'TIE',
+    winnerColor: winner ? winner.color : '#ffd700',
+    grid: `${G.rows}×${G.cols}`,
+    totalMoves: G.moves.length,
+    date: new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }),
+  };
+  history.unshift(entry);
+  if (history.length > 50) history = history.slice(0, 50);
+  localStorage.setItem('dnb_history', JSON.stringify(history));
+}
+
+function deleteHistory(id) {
+  history = history.filter(h => h.id !== id);
+  localStorage.setItem('dnb_history', JSON.stringify(history));
+  renderHistory();
+}
+
+function clearHistory() {
+  if (!history.length) return;
+  if (confirm('Clear all game history?')) {
+    history = [];
+    localStorage.setItem('dnb_history', JSON.stringify(history));
+    renderHistory();
+  }
+}
+
+function renderHistory() {
+  const grid = document.getElementById('historyGrid');
+  const statsRow = document.getElementById('statsRow');
+
+  // Stats
+  const total = history.length;
+  const allPlayers = {};
+  history.forEach(h => {
+    if (h.winner !== 'TIE') {
+      allPlayers[h.winner] = (allPlayers[h.winner] || 0) + 1;
+    }
+  });
+  const topPlayer = Object.entries(allPlayers).sort((a,b)=>b[1]-a[1])[0];
+  statsRow.innerHTML = `
+    <div class="stat-box"><div class="stat-n">${total}</div><div class="stat-l">Games Played</div></div>
+    <div class="stat-box"><div class="stat-n" style="color:var(--p2)">${history.filter(h=>h.winner==='TIE').length}</div><div class="stat-l">Ties</div></div>
+    <div class="stat-box"><div class="stat-n" style="color:var(--gold)">${topPlayer ? topPlayer[1] : 0}</div><div class="stat-l">Most Wins: ${topPlayer ? topPlayer[0] : '—'}</div></div>
+  `;
+
+  if (!history.length) {
+    grid.innerHTML = `<div class="empty-hist"><div class="empty-icon">🎮</div><h3>NO GAMES YET</h3><p>Play a game to see history here!</p></div>`;
+    return;
+  }
+
+  grid.innerHTML = history.map((h, i) => `
+    <div class="history-card">
+      <div class="hc-num">#${i+1}</div>
+      <div class="hc-trophy">${h.winner === 'TIE' ? '🤝' : '🏆'}</div>
+      <div class="hc-players">
+        <div class="hc-winner" style="color:${h.winnerColor}">${h.winner === 'TIE' ? "TIE GAME" : '🥇 ' + h.winner}</div>
+        <div class="hc-score">
+          <span style="color:${h.p1.color}">${h.p1.name}: ${h.p1.score}</span>
+          &nbsp;vs&nbsp;
+          <span style="color:${h.p2.color}">${h.p2.name}: ${h.p2.score}</span>
+        </div>
+      </div>
+      <div class="hc-meta">
+        <div class="hc-grid">GRID ${h.grid}</div>
+        <div class="hc-date">${h.date}</div>
+        <div style="font-size:11px;color:var(--muted);margin-top:2px">${h.totalMoves} moves</div>
+      </div>
+      <button class="btn-del-hist" onclick="deleteHistory(${h.id})" title="Delete">🗑</button>
+    </div>
+  `).join('');
+}
+
+// ======== TOAST ========
+function toast(msg, player) {
+  const wrap = document.getElementById('toasts');
+  const el = document.createElement('div');
+  el.className = `toast ${player === 1 ? 'p1t' : player === 2 ? 'p2t' : ''}`;
+  const color = player === 1 ? G.p1.color : player === 2 ? G.p2.color : '#fff';
+  el.innerHTML = `<span style="color:${color};font-size:16px">●</span> ${msg}`;
+  wrap.appendChild(el);
+  setTimeout(() => el.remove(), 3000);
+}
+
+// ======== PREVIEW CANVAS (HOME) ========
+function drawPreview() {
+  const c = document.getElementById('previewCanvas');
+  if (!c) return;
+  const ctx2 = c.getContext('2d');
+  const cell = 50;
+  const dots = 4;
+  const pad = 15;
+  c.width = (dots - 1) * cell + pad * 2;
+  c.height = (dots - 1) * cell + pad * 2;
+
+  ctx2.clearRect(0, 0, c.width, c.height);
+  ctx2.fillStyle = '#0f1826';
+  ctx2.fillRect(0, 0, c.width, c.height);
+
+  // Sample filled boxes
+  const filledBoxes = [[0,0,1],[0,1,2],[1,0,2],[1,2,1],[2,1,1]];
+  const colors1 = '#00e5ff', colors2 = '#ff4d8d';
+  filledBoxes.forEach(([r, c2, p]) => {
+    ctx2.fillStyle = (p === 1 ? colors1 : colors2) + '30';
+    ctx2.fillRect(pad + c2 * cell + 3, pad + r * cell + 3, cell - 6, cell - 6);
+  });
+
+  // Lines (some drawn)
+  ctx2.lineWidth = 3; ctx2.lineCap = 'round';
+  [[0,0,1,0],[0,1,1,1],[1,0,2,0],[0,0,0,1],[0,1,0,2],[1,0,1,1],[1,1,1,2]].forEach(([r1,c1,r2,c2]) => {
+    ctx2.strokeStyle = '#00e5ff88';
+    ctx2.beginPath();
+    ctx2.moveTo(pad + c1 * cell, pad + r1 * cell);
+    ctx2.lineTo(pad + c2 * cell, pad + r2 * cell);
+    ctx2.stroke();
+  });
+
+  // Dots
+  for (let r = 0; r < dots; r++) {
+    for (let c2 = 0; c2 < dots; c2++) {
+      ctx2.beginPath();
+      ctx2.arc(pad + c2 * cell, pad + r * cell, 5, 0, Math.PI * 2);
+      ctx2.fillStyle = '#00e5ff';
+      ctx2.shadowColor = '#00e5ff';
+      ctx2.shadowBlur = 8;
+      ctx2.fill();
+      ctx2.shadowBlur = 0;
+    }
+  }
+}
+
+window.addEventListener('resize', () => {
+  if (G.started) { initCanvas(); drawBoard(); }
+});
+
+drawPreview();
+renderHistory();
+</script>
+</body>
+</html>
